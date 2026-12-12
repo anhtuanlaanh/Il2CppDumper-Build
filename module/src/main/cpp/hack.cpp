@@ -24,7 +24,7 @@ void hack_start(const char *game_data_dir) {
         if (handle) {
             load = true;
             LOGI("libil2cpp.so loaded, waiting 10s for decryption...");
-            sleep(10); // Đợi game giải mã xong global-metadata.dat trong RAM
+            sleep(10);
             il2cpp_api_init(handle);
             il2cpp_dump(game_data_dir);
             break;
@@ -114,7 +114,6 @@ struct NativeBridgeCallbacks {
 };
 
 bool NativeBridgeLoad(const char *game_data_dir, int api_level, void *data, size_t length) {
-    // Đợi houdini trên giả lập khởi tạo ổn định
     sleep(8);
 
     auto libart = dlopen("libart.so", RTLD_NOW);
@@ -189,3 +188,26 @@ bool NativeBridgeLoad(const char *game_data_dir, int api_level, void *data, size
 }
 
 void hack_prepare(const char *game_data_dir, void *data, size_t length) {
+    LOGI("hack thread: %d", gettid());
+    int api_level = android_get_device_api_level();
+    LOGI("api level: %d", api_level);
+
+#if defined(__i386__) || defined(__x86_64__)
+    if (!NativeBridgeLoad(game_data_dir, api_level, data, length)) {
+#endif
+        hack_start(game_data_dir);
+#if defined(__i386__) || defined(__x86_64__)
+    }
+#endif
+}
+
+#if defined(__arm__) || defined(__aarch64__)
+
+JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *reserved) {
+    auto game_data_dir = (const char *) reserved;
+    std::thread hack_thread(hack_start, game_data_dir);
+    hack_thread.detach();
+    return JNI_VERSION_1_6;
+}
+
+#endif
